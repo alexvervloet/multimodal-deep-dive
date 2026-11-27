@@ -15,8 +15,8 @@ ideas from the sibling repos, the API calls
 images. Its code depends on none of them.
 
 Like its siblings, walk through it. Each section ends with something to run, and the first
-two run offline and free. [EXERCISES.md](EXERCISES.md) has a predict-then-run prompt for
-each section.
+two run offline and free, as does Section 12. [EXERCISES.md](EXERCISES.md) has a
+predict-then-run prompt for each section.
 
 ---
 
@@ -69,8 +69,8 @@ native audio API and doesn't generate images. The single file that knows all of 
 example says so and skips the call with a clear message instead of crashing. The default is
 `openai`, because it exercises every section.
 
-> **Start before spending anything.** Example 01, an offline vision mock, and example 09,
-> the image token math, run with no key and no cost. The rest make small, cheap calls.
+> **Start before spending anything.** Example 01, an offline vision mock, example 09,
+> the image token math, and example 11, the AI-content record, run with no key and no cost. The rest make small, cheap calls.
 
 ---
 
@@ -302,6 +302,139 @@ cleanly if the active model refuses it.
 
 ---
 
+## 12. Marking AI-generated content, and who owes what
+
+Sections 7 and 8 make content. In the EU, content made by AI now has to be marked, and
+the duty is split between two parties. The model provider marks the file. You, the app
+builder, label what people see. This section shows the provider's mark inside a real
+generated PNG, and how easily it falls off.
+
+```bash
+python examples/11_content_provenance.py     # offline, no key, no cost
+```
+
+> **Dated 2026-11-27. Not legal advice.** The dates and duties below come from the
+> official sources linked at the end of this section, read on that date. Guidance and
+> codes in this area change. Re-check them before you rely on this, and get a real
+> opinion if you ship into the EU.
+
+### Two duties, two parties
+
+| | Who | What | From |
+|---|---|---|---|
+| **Article 50(2)** | The **provider** of the system that generates the content. For `gpt-image-2.5-flare` and the TTS model, that's OpenAI. | Mark the output in a machine-readable way, so it can be detected as AI-generated or manipulated. | 2 August 2026. Systems already on the market before then have until 2 December 2026. |
+| **Article 50(4)** | The **deployer**: whoever uses the system under their own authority, other than for personal, non-professional use. If you put this repo's image or speech output in front of people, that's you. | Disclose that a deepfake image, audio, or video was AI-generated or manipulated. Also disclose AI-generated text published to inform the public on matters of public interest, unless a person reviewed it and someone holds editorial responsibility. | 2 August 2026 |
+
+A deepfake, in the Act's definition (Article 3(60)), is AI-generated or manipulated
+content that resembles real people, objects, places, or events and would falsely appear
+authentic. Example 07's flat-design robot isn't one. A photo-real picture of a real
+politician is. A TTS clip in a real person's voice is an audio deepfake. Article 50(5)
+adds that the disclosure must be clear, given at the latest at first exposure, and
+accessible.
+
+The Commission's FAQ says it directly: deployers "cannot simply rely on the
+machine-readable marking embedded in the content by the provider." The provider's mark
+doesn't do your job. And if you run your own generator, such as an open-weight image
+model inside your product, you may be the provider as well. That depends on how you
+place it on the market, so check rather than assume.
+
+### What OpenAI already puts in the file
+
+OpenAI's help article on C2PA and SynthID (read 2026-11-27) says images from the API
+carry two signals: **C2PA metadata** (Content Credentials, a signed record attached to
+the file) and a **SynthID watermark** (invisible, in the pixels). Audio from the API,
+which includes TTS, carries the SynthID watermark only, with no C2PA record. The article
+excludes "models planned for imminent deprecation" and names `gpt-image-1`,
+`gpt-image-1.5`, and `sora-2`. It doesn't say whether `gpt-4o-mini-tts`, which shuts
+down on 2027-01-06, is covered. Treat that as unknown.
+
+You can see the C2PA half for yourself. Example 11 reads it with the standard library
+only, in three layers:
+
+1. **PNG chunks.** The record is its own chunk, `caBX`, next to the pixels in `IDAT`.
+2. **JUMBF boxes** inside that chunk, a labelled tree: `c2pa.actions.v2`,
+   `c2pa.hash.data`, `c2pa.claim.v2`, `c2pa.signature`.
+3. **CBOR** inside the boxes. A real `gpt-image-2.5-flare` output generated on 2026-11-27 says:
+   claim generator `OpenAI Media Service API`, action `c2pa.created` by `gpt-image`
+   with source type `trainedAlgorithmicMedia` (the IPTC term for content made by a
+   trained model), and an action `c2pa.watermarked.unbound`, which records that an
+   invisible watermark was added.
+
+If you've run example 07, example 11 reads your real `out/generated.png`. If not, it
+uses `assets/openai_sample.c2pa`, the real manifest cut out of that 2026-11-27 image,
+attached to the repo's own `chart.png`. The record's hash was computed over the original
+picture, so a real validator would report a mismatch on the demo file. That's correct.
+The example only reads labels. It never checks the signature or the hash, which needs a
+real validator such as the open-source `c2patool`. It can't see the SynthID watermark
+either. There's no public offline detector; OpenAI's checker is at openai.com/verify.
+
+### What strips the record
+
+Example 11 re-saves the PNG with only the chunks a decoder needs. The pixel data comes
+out byte-for-byte identical, and the record is gone. The picture looks the same. The
+proof that AI made it doesn't survive.
+
+Ordinary tools do the same. Measured on 2026-11-27 against a real API output:
+
+| Operation | C2PA record after |
+|---|---|
+| Plain file copy | kept |
+| Resize with macOS `sips -Z 512` | gone |
+| Convert to JPEG with `sips` | gone |
+| Pillow 12.3.0 `Image.open(...).save(...)` | gone |
+| Screenshot | gone, since a screenshot is new pixels with no record (OpenAI's article says the same) |
+
+Example 11 runs the Pillow row too if Pillow happens to be installed. It isn't a
+dependency of this repo. This is why the Code of Practice (below) asks providers for a
+second layer in the pixels. OpenAI's article says the watermark can still be defeated by
+heavy cropping or compression, so neither layer is a guarantee.
+
+### The Code of Practice, briefly
+
+The Commission published a voluntary Code of Practice on Transparency of AI-generated
+Content on 10 June 2026. The Commission and the AI Board have assessed it as adequate.
+Signing it is one way to show compliance. Not signing isn't a breach; you then show
+compliance some other way. The law is Article 50 itself. From the Code's text:
+
+- **Providers (Section 1):** at least two layers of marking for audio, images, video,
+  and containerised text. One is metadata recording that the content is AI-generated,
+  digitally signed and time-stamped. The other is an imperceptible watermark, except for
+  "very short text", which the Code currently defines as under 200 tokens.
+  Fingerprinting or logging is optional. Signatories won't offer or promote tools whose
+  purpose is to get around the marks. Signatories will make their detection tools
+  interoperable, to a minimum level, by 2 February 2027.
+- **Deployers (Section 2):** an optional EU icon built around the capitalised letters
+  "AI" (Annex 1 of the Code), placed where nothing covers it, for example the top right
+  corner of an image. For audio-only deepfakes, a short spoken disclaimer at the start.
+
+### What you still have to do
+
+1. **Keep the provider's record when you can.** Store the original bytes. If your
+   pipeline resizes or converts, know that the record is gone afterwards. The Code
+   encourages platforms that host content to preserve these records.
+2. **Label deepfakes where people see them.** Put the label in your UI next to the image,
+   or in the image's corner, from first exposure. For a voice clip of a real person, say
+   it out loud at the start.
+3. **Label public-interest text** you publish without human editorial review.
+4. **Don't treat a missing record as proof.** As example 11 shows, a missing record
+   means nothing on its own. A present record says what the file claims. Only a
+   validator says whether that claim is intact.
+
+Sources, read 2026-11-27:
+[Article 50 FAQ](https://digital-strategy.ec.europa.eu/en/faqs/transparency-obligations-under-article-50-ai-act)
+(the Commission, last updated 24 July 2026),
+[Code of Practice page](https://digital-strategy.ec.europa.eu/en/policies/code-practice-ai-generated-content)
+and [Code text (PDF)](https://ec.europa.eu/newsroom/dae/redirection/document/129555),
+[signing FAQ](https://digital-strategy.ec.europa.eu/en/faqs/signing-code-practice-transparency-ai-generated-content),
+[the AI Act, Regulation (EU) 2024/1689](https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng),
+[Regulation (EU) 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng)
+(the Digital Omnibus on AI, whose new Article 111(4) sets the 2 December 2026 date), and
+[OpenAI on C2PA and SynthID](https://help.openai.com/en/articles/8912793-c2pa-and-synthid-in-openai-generated-images).
+The wider picture, including the deferred high-risk dates, is in the series'
+[RESPONSIBILITY.md](../docs/RESPONSIBILITY.md#the-rules-stopped-being-hypothetical).
+
+---
+
 ## The capstone: `extract.py`
 
 Everything assembled into a CLI you can actually use. It takes an image of a document and
@@ -419,12 +552,14 @@ multimodal/                 ← the from-scratch library (read it!)
   providers.py              ← the ONLY provider-specific file: vision chat + audio/image-gen
   media.py                  ← dependency-free load/save + PNG-size helpers
   tokens.py                 ← estimate an image's token cost offline (Section 10)
+  provenance.py             ← read a C2PA record from a PNG by hand (Section 12)
 assets/                     ← tiny, self-made sample media (no downloads)
   make_assets.py            ← regenerates the assets with the standard library only
   receipt.png               ← a "receipt" for the extraction demo
   chart.png                 ← a bar chart for the multi-image demo
   note.wav                  ← a 1-second tone, a stand-in audio clip
   invoice.pdf               ← a one-page invoice PDF for the native-PDF demo
+  openai_sample.c2pa        ← a real C2PA record cut from a gpt-image output (recorded, not generated)
 hands_on/
   extract.py                ← capstone: screenshot -> JSON CLI (+ token cost, + voice)
 examples/
@@ -438,6 +573,7 @@ examples/
   08_multimodal_rag.py      ← caption-then-embed RAG over images (both providers)
   09_image_token_math.py    ← how images become tokens (offline, no key)
   10_native_pdf.py          ← native PDF input: extract an invoice PDF to JSON (both providers)
+  11_content_provenance.py  ← the "made by AI" record in a generated PNG, and what strips it (offline)
 ```
 
 (`out/` is created by the image-generation and text-to-speech examples and is

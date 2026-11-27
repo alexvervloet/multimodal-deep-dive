@@ -50,6 +50,8 @@ What the dive does emphasize is the capability asymmetry, because this is the on
 
 The professional takeaway is one sentence long and worth every word of it in architecture reviews: choose providers per slot, not on vibes. A vision-only application (analysis, extraction, comparison) can stay provider-agnostic. An application that touches audio or generation needs a provider, or a specialist vendor, for that modality, and can still use whichever model you prefer for the reasoning. Multi-vendor-by-component was normal by Chapter 2 (Claude reasons, Voyage embeds); multimodality just raises the stakes.
 
+Generation also brings a legal duty, split in two. Since 2 August 2026, EU AI Act Article 50(2) requires the *provider* of a generating system to mark its output in a machine-readable way, and Article 50(4) requires the *deployer*, the app builder showing that output to people, to disclose deepfakes visibly. OpenAI meets its half with a signed C2PA record in the PNG and a SynthID watermark in the pixels. The record is fragile: a resize, a format conversion, or a screenshot removes it while the picture looks the same. The lab's Section 12 opens the record by hand and strips it, and lists the sources and dates, which are worth re-checking because this area is still settling.
+
 ## 11.6 Retrieval when the corpus is pictures
 
 What happens when the knowledge base you want to search is images: screenshots, scanned pages, photos of whiteboards? A text embedder can't embed a picture, so Chapter 4's pipeline stalls at the first step.

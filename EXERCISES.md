@@ -225,6 +225,45 @@ Claude, from the same base64 bytes. Your example code never has to care which.
 
 ---
 
+## Section 12: Marking AI-generated content **(offline)**
+
+**Predict.** Example 07 saved a PNG from OpenAI's image API. Under the EU AI Act,
+who has to mark that file as AI-generated, and who has to tell the people who see
+it? Then run `python examples/11_content_provenance.py`.
+
+<details><summary>▸ Answer</summary>
+
+Two parties, two duties. OpenAI, the **provider**, owes the machine-readable mark
+(Article 50(2)), and the example shows it: a signed C2PA record in a `caBX` chunk
+saying `c2pa.created` by `gpt-image`, source type `trainedAlgorithmicMedia`. You,
+the **deployer**, owe a visible disclosure if the image is a deepfake (Article
+50(4)). The provider's record doesn't do that for you.
+</details>
+
+**Predict.** Step 4 re-saves the PNG keeping only `IHDR`, `IDAT`, and `IEND`. Will
+the picture change? Will the record survive?
+
+<details><summary>▸ Answer</summary>
+
+The pixel data comes out byte-for-byte identical, and the record is gone. Resizing,
+converting to JPEG, a Pillow re-save, and a screenshot all drop it too (the README
+has the measured table). That is why the Code of Practice asks providers for a
+second layer, a watermark in the pixels, and why a missing record proves nothing.
+</details>
+
+**Do.** Run the example on one of the repo's own assets:
+`python examples/11_content_provenance.py assets/receipt.png`. What does it report,
+and what does that tell you about the receipt?
+
+<details><summary>▸ Answer</summary>
+
+No `caBX` chunk, so no record. That alone doesn't tell you whether a model made it.
+Here you know it didn't, because `assets/make_assets.py` drew it. On a file from the
+internet, absence is not evidence.
+</details>
+
+---
+
 ## Capstone: `extract.py`
 
 **Do.** Run `secrun python hands_on/extract.py assets/receipt.png --token-cost`. You've
