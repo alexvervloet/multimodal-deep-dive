@@ -13,6 +13,10 @@ self-contained and the assets tiny and self-made:
   note.wav:     one second of a 440 Hz tone (a stand-in audio clip for §5)
   invoice.pdf:  a one-page invoice PDF (the §11 native-PDF-input demo)
 
+One file is NOT generated here: openai_sample.c2pa, the §12 demo. It is a real
+C2PA record cut out of a gpt-image PNG on 2026-11-27, because the point of §12
+is to read what the provider actually writes. It can't be made from scratch.
+
 PNG is written by hand (zlib + a CRC) so you can *see* that an image is just
 bytes; WAV uses the stdlib `wave` module. You normally never need to run this
 (the assets are committed), but it's here so nothing in the repo is a mystery.
